@@ -7,6 +7,7 @@ classified as stale and cannot by themselves prove the car is parked.
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
 import json
 import re
 import secrets
@@ -21,7 +22,7 @@ from typing import Any
 from location import Home, classify_home, read_home
 
 SCALAR_TOPICS = frozenset({
-    'state', 'shift_state', 'speed', 'healthy', 'battery_level',
+    'state', 'since', 'shift_state', 'speed', 'healthy', 'battery_level',
     'sentry_mode', 'is_climate_on', 'is_preconditioning',
     'is_user_present', 'doors_open', 'climate_keeper_mode', 'service_mode',
 })
@@ -85,6 +86,12 @@ def parse_value(field: str, payload: bytes) -> Any:
         if raw == 'false':
             return False
         return None
+    if field == 'since':
+        try:
+            ts = datetime.fromisoformat(raw.replace('Z', '+00:00'))
+            return ts.astimezone(timezone.utc) if ts.tzinfo is not None else None
+        except (ValueError, OverflowError):
+            return None
     if field == 'battery_level':
         try:
             pct = float(raw)
@@ -152,6 +159,13 @@ class Collector:
         live = [k for k, v in useful.items() if not v.retained]
         pos = useful.get('location')
         place = classify_home(self.home, *pos.value) if pos else None
+        # since denotes the time of the last STATE CHANGE; it does NOT prove
+        # that old battery, GPS or climate data is fresh.
+        since = useful.get('since')
+        age = ((datetime.now(timezone.utc) - since.value).total_seconds() / 60
+               if since is not None else None)
+        since_age = round(age) if age is not None and 0 <= age <= 1_000_000 else 'bilinmiyor'
+        healthy = useful.get('healthy')
         # Do not report the actual coordinate values, VIN, or MQTT credentials.
         essentials = ['state', 'location', 'shift_state', 'speed', 'battery_level',
                       'is_user_present', 'doors_open', 'sentry_mode',
@@ -162,10 +176,14 @@ class Collector:
             'retained_alan_sayisi': len(retained),
             'yeni_mesaj_alan_sayisi': len(live),
             'arac_durumu': useful.get('state').value if 'state' in useful else 'bilinmiyor',
+            'son_durum_degisimi_dakika': since_age,
+            'kaydedici_saglikli': healthy.value if healthy is not None else 'bilinmiyor',
             'batarya': useful.get('battery_level').value if 'battery_level' in useful else 'bilinmiyor',
             'konum_sinifi': place if place else 'belirsiz',
             'konum_mesaji': ('retained (eski olabilir)' if pos.retained else 'yeni MQTT mesaji') if pos else 'eksik',
             'eksik_alanlar': [name for name in essentials if name not in useful],
+            'climate_keeper_mqtt_durumu': ('mevcut' if 'climate_keeper_mode' in useful
+                                          else 'yok / standart TeslaMate MQTT belgelerinde listelenmiyor'),
             'not': 'Sadece MQTT gozlem testi; retained veriler park guvenligi kaniti degildir.',
             'lpm_komutlari': 'KAPALI',
         }
