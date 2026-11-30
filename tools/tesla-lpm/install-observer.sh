@@ -6,11 +6,11 @@ umask 077
 
 DIR="$HOME/tesla-lpm/setup"
 PY="$HOME/tesla-lpm/venv/bin/python"
-REV="ece8dbcc1de89187ba905f24707ea7f46e9b0f18"
+REV="3cd15ddc373fc14c11ed54fb24a5936d0c29e445"
 BASE="https://raw.githubusercontent.com/chatintokgm/chatintokgm.github.io/$REV/tools/tesla-lpm"
 mkdir -p "$DIR"
 
-for name in observer.py test_observer.py; do
+for name in mqtt_probe.py test_mqtt_probe.py observer.py test_observer.py; do
   tmp="$DIR/.$name.pending"
   curl -fLsS --retry 2 --max-time 30 "$BASE/$name" -o "$tmp"
   mv -f "$tmp" "$DIR/$name"
@@ -21,7 +21,7 @@ if [[ ! -x "$PY" ]]; then
   exit 2
 fi
 
-"$PY" -m py_compile "$DIR/observer.py" "$DIR/test_observer.py"
+"$PY" -m py_compile "$DIR/mqtt_probe.py" "$DIR/test_mqtt_probe.py" "$DIR/observer.py" "$DIR/test_observer.py"
 "$PY" -m unittest discover -s "$DIR" -p 'test_*.py'
 echo "MQTT CONNACK BEKLEYEN GERCEK BAGLANTI ON TESTI:"
 "$PY" "$DIR/observer.py" --report-seconds 10 --until-seconds 3
