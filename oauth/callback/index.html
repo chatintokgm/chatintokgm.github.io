@@ -22,7 +22,7 @@ small{color:#55606a} .error{color:#a20e15} button{cursor:pointer;border:0;border
 <label for="code">Tek kullanımlık yetki kodu (gizli tut)</label>
 <output id="code"></output>
 <p><button type="button" id="copy">Kodu kopyala</button></p>
-<small>Kod kısa sürelidir. Yalnızca kendi Oracle sunucundaki yetkilendirme işleminde kullan. Kimseyle paylaşma. Bu sayfa herhangi bir sunucuya kod göndermez.</small>
+<label for="state">OAuth state (kimlik doğrulama kontrol değeri)</label><output id="state"></output><p><button type="button" id="copy-state">State kopyala</button></p><small>Kod kısa sürelidir. Yalnızca kendi Oracle sunucundaki yetkilendirme işleminde kullan. Kimseyle paylaşma. Bu sayfa herhangi bir sunucuya kod göndermez.</small>
 </section>
 <section id="error" hidden class="error"></section>
 </main>
@@ -31,6 +31,7 @@ small{color:#55606a} .error{color:#a20e15} button{cursor:pointer;border:0;border
 'use strict';
 const query=new URLSearchParams(location.search);
 const code=query.get('code');
+const state=query.get('state');
 const error=query.get('error');
 const detail=query.get('error_description');
 try{history.replaceState(null,'',location.pathname);}catch(_){}
@@ -39,7 +40,12 @@ if(error){status.textContent='Tesla yetkilendirmesi tamamlanamadı.';const e=doc
 if(!code){status.textContent='Bu sayfa Tesla OAuth yönlendirmesinden açıldığında yetki kodu görüntüler.';return;}
 status.textContent='Tesla yönlendirmesi tamamlandı. Kodu kendi yetkilendirme aracına gir.';
 document.getElementById('code').textContent=code;
+document.getElementById('state').textContent=state||'(Tesla state döndürmedi)';
 document.getElementById('result').hidden=false;
+document.getElementById('copy-state').addEventListener('click',async function(){
+ try{await navigator.clipboard.writeText(state||'');this.textContent='Kopyalandı';}
+ catch(_){this.textContent='State değerini seçip elle kopyala';}
+});
 document.getElementById('copy').addEventListener('click',async function(){
  try{await navigator.clipboard.writeText(code);this.textContent='Kopyalandı';}
  catch(_){this.textContent='Kodu seçip elle kopyala';}
