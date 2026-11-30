@@ -6,7 +6,7 @@ umask 077
 
 DIR="$HOME/tesla-lpm/setup"
 PY="$HOME/tesla-lpm/venv/bin/python"
-REV="15d11736903b705a0cac9d9bb86f82caed968c27"
+REV="ece8dbcc1de89187ba905f24707ea7f46e9b0f18"
 BASE="https://raw.githubusercontent.com/chatintokgm/chatintokgm.github.io/$REV/tools/tesla-lpm"
 mkdir -p "$DIR"
 
@@ -23,7 +23,7 @@ fi
 
 "$PY" -m py_compile "$DIR/observer.py" "$DIR/test_observer.py"
 "$PY" -m unittest discover -s "$DIR" -p 'test_*.py'
-echo "ILK KISA MQTT BAGLANTI KONTROLU:"
+echo "MQTT CONNACK BEKLEYEN GERCEK BAGLANTI ON TESTI:"
 "$PY" "$DIR/observer.py" --report-seconds 10 --until-seconds 3
 
 # Service is strictly observational: can never actuate LPM.
@@ -56,7 +56,9 @@ WantedBy=multi-user.target
 EOF
 
 sudo systemctl daemon-reload
-sudo systemctl enable --now tesla-lpm-observer.service
+sudo systemctl enable tesla-lpm-observer.service
+sudo systemctl restart tesla-lpm-observer.service
+sleep 2
 sudo systemctl --no-pager --full status tesla-lpm-observer.service | head -n 14
 
 echo 'DURUM: YALNIZCA MQTT SALT-OKUNUR GOZLEMCISI CALISIYOR.'
