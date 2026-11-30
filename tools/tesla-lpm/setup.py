@@ -128,7 +128,7 @@ def register():
 def auth_url(client_id, state):
     return AUTHORIZE_ENDPOINT + "?" + urlencode({
         "response_type": "code", "client_id": client_id,
-        "redirect_uri": CALLBACK, "scope": "openid offline_access vehicle_cmds",
+        "redirect_uri": CALLBACK, "scope": "openid offline_access vehicle_cmds vehicle_device_data",
         "state": state, "prompt": "login", "prompt_missing_scopes": "true",
         "require_requested_scopes": "true"})
 
@@ -137,6 +137,7 @@ def auth_start():
     state = secrets.token_urlsafe(32)
     write_private(PENDING, {"state": state, "created_at": int(time.time())})
     print("Yeni Tesla yetkilendirme adresini tarayicinda ac; ESKI CODE'u kullanma.\n")
+    print("Izinler: Araç Komutları (vehicle_cmds) + Araç Bilgileri (vehicle_device_data).")
     print(auth_url(client_id, state))
     print("\nOnaydan sonra CODE ve STATE'i kimseye gondermeden hemen terminale gir.")
     print("Yetki kodu tek kullanimliktir. Her hatali denemeden sonra yeni auth-start yap.")
