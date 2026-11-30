@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import secrets
+import subprocess
 import sys
 import time
 from urllib.error import HTTPError, URLError
@@ -234,22 +235,38 @@ def user_token():
     return newtoken
 
 
+def local_teslamate_vin():
+    """Read only the VIN from the existing TeslaMate database. Never display it."""
+    query = "SELECT vin FROM cars WHERE vin IS NOT NULL ORDER BY id;"
+    try:
+        p = subprocess.run(
+            ["docker", "exec", "teslamate-database-1",
+             "psql", "-X", "-U", "teslamate", "-d", "teslamate",
+             "-At", "-c", query],
+            capture_output=True, text=True, timeout=15, check=False)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise SetupError("TeslaMate veritabanina okunur erisim saglanamadi.") from exc
+    if p.returncode != 0:
+        raise SetupError("TeslaMate PostgreSQL SELECT islemi basarisiz (hata ayrintisi gizlendi).")
+    vins = [line.strip() for line in p.stdout.splitlines() if line.strip()]
+    if len(vins) != 1:
+        raise SetupError(f"TeslaMate'de tek arac bulunamadi (arac sayisi: {len(vins)}).")
+    vin = vins[0]
+    if len(vin) != 17 or not vin.isascii() or not vin.isalnum():
+        raise SetupError("TeslaMate VIN bicimi gecersiz (VIN ekrana yazilmadi).")
+    return vin
+
+
 def verify():
-    """Read-only list + fleet_status. Never invokes a vehicle command."""
+    """Read-only key pairing check. Vehicle VIN comes from local TeslaMate."""
+    # GET /api/1/vehicles needs a broader read scope. Avoid it: the owner
+    # granted only vehicle_cmds, and TeslaMate already knows the VIN.
+    vin = local_teslamate_vin()
     token = user_token()
-    status, response = get_json(FLEET + "/api/1/vehicles", token)
-    check(status, response, "Vehicle list")
-    vehicles = response.get("response")
-    if not isinstance(vehicles, list):
-        raise SetupError("Arac listesi beklenen bicimde degil.")
-    selected = [v.get("vin") for v in vehicles
-                if isinstance(v, dict) and isinstance(v.get("vin"), str)
-                and len(v["vin"]) == 17 and v["vin"].isascii() and v["vin"].isalnum()]
-    if len(selected) != 1:
-        raise SetupError(f"Tek arac secilemiyor (bulunan: {len(selected)}). Hicbir komut gonderilmedi.")
-    vin = selected[0]
     status, response = post(FLEET + "/api/1/vehicles/fleet_status",
                             {"vins": [vin]}, token=token, json_body=True)
+    if status == 403 and response.get("error") == "Unauthorized missing scopes":
+        raise SetupError("Fleet status da ilave izin istiyor. API ve Kapsamlar ayarlarina bakilmali; otomasyon kapali.")
     check(status, response, "Fleet status")
     info = response.get("response")
     if not isinstance(info, dict):
@@ -263,7 +280,7 @@ def verify():
         print("DOGRULANDI: Tesla sanal anahtari aracla eslesmis.")
     elif vin in unpaired:
         VEHICLE.unlink(missing_ok=True)
-        print("ESLESMEDI: Tesla uygulamasinda onay gorunse de Fleet API anahtari eslesmis bildirmiyor.")
+        print("ESLESMEDI: Tesla Fleet API sanal anahtarin aracla eslesmedigini bildiriyor.")
     else:
         VEHICLE.unlink(missing_ok=True)
         print("BILINMIYOR: Tesla eslesme durumunu net bildirmedi.")
