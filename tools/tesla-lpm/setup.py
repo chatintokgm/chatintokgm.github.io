@@ -127,15 +127,17 @@ def auth_url(client_id, state):
     return AUTHORIZE_ENDPOINT + "?" + urlencode({
         "response_type": "code", "client_id": client_id,
         "redirect_uri": CALLBACK, "scope": "openid offline_access vehicle_cmds",
-        "state": state, "prompt_missing_scopes": "true",
+        "state": state, "prompt": "login", "prompt_missing_scopes": "true",
         "require_requested_scopes": "true"})
 
 def auth_start():
+    client_id = credentials()["client_id"]
     state = secrets.token_urlsafe(32)
     write_private(PENDING, {"state": state, "created_at": int(time.time())})
-    print("Bu Tesla yetkilendirme adresini kendi tarayicinda ac:\n")
-    print(auth_url(credentials()["client_id"], state))
-    print("\nTesla onayindan sonra acilan sayfadaki CODE ve STATE'i kimseye gonderme.")
+    print("Yeni Tesla yetkilendirme adresini tarayicinda ac; ESKI CODE'u kullanma.\n")
+    print(auth_url(client_id, state))
+    print("\nOnaydan sonra CODE ve STATE'i kimseye gondermeden hemen terminale gir.")
+    print("Yetki kodu tek kullanimliktir. Her hatali denemeden sonra yeni auth-start yap.")
     print("SONRAKI: python3 setup.py auth-finish")
 
 def auth_finish():
@@ -155,6 +157,9 @@ def auth_finish():
         "client_secret": c["client_secret"],
         "code": code, "audience": FLEET,
         "redirect_uri": CALLBACK})
+    if status == 400 and data.get("error") == "invalid_auth_code":
+        PENDING.unlink(missing_ok=True)
+        raise SetupError("Yetki CODE'u gecersiz, kullanilmis veya suresi dolmus. Yeni auth-start yap; eski CODE tekrar denenmez.")
     check(status, data, "OAuth code exchange")
     if not data.get("access_token") or not data.get("refresh_token"):
         raise SetupError("access_token veya refresh_token gelmedi (offline_access kontrol et).")
