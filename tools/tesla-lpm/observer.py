@@ -129,7 +129,6 @@ def run(*, car_id: int, report_seconds: int, until_seconds: int) -> int:
                                           datetime.now(timezone.utc))
                 status = (report['baglanti'], report['arac'], report['konum'],
                           report['kaydedici_saglikli'],
-                          report['son_durum_degisimi_dakika'],
                           report['retained_alan'], report['yeni_alan'],
                           report['eksik_alan'], report['simulasyon_hedefi'],
                           report['neden'])
