@@ -217,7 +217,6 @@ def user_token():
     status, response = post(TOKEN_ENDPOINT, {
         "grant_type": "refresh_token",
         "client_id": c["client_id"],
-        "client_secret": c["client_secret"],
         "refresh_token": refresh})
     check(status, response, "Token refresh")
     newtoken = response.get("access_token")
