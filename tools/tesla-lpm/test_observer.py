@@ -41,6 +41,18 @@ class ObserverTests(unittest.TestCase):
         with self.assertRaises(ProbeError):
             wait_for_mqtt_connack(ack,c,timeout_seconds=0)
 
+    def test_state_since_health_and_missing_mode(self):
+        c=Collector(Home(39.9,32.8,150),1)
+        c.connected=True
+        c.consume(c.prefix+'healthy',b'true',retained=True,now_mono=10)
+        c.consume(c.prefix+'since',b'2026-11-30T14:00:00Z',retained=True,now_mono=10)
+        r=sanitized_report(c,Simulator(c),100,
+                          datetime(2026,11,30,tzinfo=timezone.utc))
+        self.assertTrue(r['kaydedici_saglikli'])
+        self.assertIn('son_durum_degisimi_dakika',r)
+        self.assertIn('climate_keeper_mode',r['eksik_alan_adlari'])
+        self.assertEqual(r['lpm_komutlari'],'KAPALI')
+
     def test_no_private_details(self):
         c=Collector(Home(39.9,32.8,150),1)
         c.consume(c.prefix+'vin',b'5YJ11111111111111',retained=True,now_mono=10)
