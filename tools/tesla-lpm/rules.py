@@ -66,7 +66,7 @@ def evaluate(snapshot: Snapshot, *, now: datetime, home_geofence: str,
         return Decision(None, 'Aracta kisi var veya veri bilinmiyor')
     if snapshot.doors_open is not False:
         return Decision(None, 'Kapilar acik veya veri bilinmiyor')
-    if snapshot.geofence is None or snapshot.battery_level is None:
+    if snapshot.geofence is None or not snapshot.geofence.strip() or snapshot.battery_level is None:
         return Decision(None, 'Geofence veya batarya bilgisi eksik')
     if not 0 <= snapshot.battery_level <= 100:
         return Decision(None, 'Batarya degeri gecersiz')
