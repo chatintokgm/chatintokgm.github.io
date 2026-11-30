@@ -53,6 +53,10 @@ class PolicyTest(unittest.TestCase):
         summer=NOW.replace(month=7)
         s=replace(data(), last_live_at=summer, stable_since=summer-timedelta(minutes=5))
         self.assertIsNone(target(s,now=summer))
+    def test_empty_geofence_fails_closed(self):
+        # When TeslaMate has no home geofence, an empty MQTT topic is NOT proof of being away.
+        self.assertIsNone(target(data(geofence="")))
+        self.assertIsNone(target(data(geofence="   ")))
     def test_idempotency(self):
         self.assertIsNone(target(data(),last='on'))
     def test_month_utc(self):
