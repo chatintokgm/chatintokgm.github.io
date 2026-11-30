@@ -28,10 +28,14 @@ def sanitized_report(collector: Collector, simulator: Simulator,
     return {
         'baglanti': info['baglanti'],
         'arac': info['arac_durumu'],
+        'kaydedici_saglikli': info['kaydedici_saglikli'],
+        'son_durum_degisimi_dakika': info['son_durum_degisimi_dakika'],
         'konum': info['konum_sinifi'],
         'retained_alan': info['retained_alan_sayisi'],
         'yeni_alan': info['yeni_mesaj_alan_sayisi'],
         'eksik_alan': len(info['eksik_alanlar']),
+        'eksik_alan_adlari': info['eksik_alanlar'],
+        'climate_keeper_mqtt_durumu': info['climate_keeper_mqtt_durumu'],
         'simulasyon_hedefi': decision.target or 'YOK',
         'neden': decision.reason,
         'lpm_komutlari': 'KAPALI',
@@ -124,6 +128,8 @@ def run(*, car_id: int, report_seconds: int, until_seconds: int) -> int:
                 report = sanitized_report(collector, simulator, mono,
                                           datetime.now(timezone.utc))
                 status = (report['baglanti'], report['arac'], report['konum'],
+                          report['kaydedici_saglikli'],
+                          report['son_durum_degisimi_dakika'],
                           report['retained_alan'], report['yeni_alan'],
                           report['eksik_alan'], report['simulasyon_hedefi'],
                           report['neden'])
