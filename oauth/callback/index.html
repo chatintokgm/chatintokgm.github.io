@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>LPMController - Tesla OAuth Callback</title>
+<style>
+body{font:16px/1.6 system-ui,-apple-system,sans-serif;background:#f7f8fa;color:#17202a;max-width:760px;margin:7vh auto;padding:0 20px}
+main{border:1px solid #dfe3e8;border-radius:14px;background:white;padding:26px}
+h1{font-size:1.5rem;margin-top:0}label{display:block;font-weight:600;margin:18px 0 5px}
+output{display:block;overflow-wrap:anywhere;background:#f0f3f6;border-radius:7px;padding:12px;font-family:ui-monospace,monospace}
+small{color:#55606a} .error{color:#a20e15} button{cursor:pointer;border:0;border-radius:8px;padding:10px 14px;background:#182d49;color:white}
+</style>
+</head>
+<body>
+<main>
+<h1>LPMController - Tesla Yetkilendirme Sonucu</h1>
+<p id="status">Tesla yönlendirmesi okunuyor.</p>
+<section id="result" hidden>
+<label for="code">Tek kullanımlık yetki kodu (gizli tut)</label>
+<output id="code"></output>
+<p><button type="button" id="copy">Kodu kopyala</button></p>
+<small>Kod kısa sürelidir. Yalnızca kendi Oracle sunucundaki yetkilendirme işleminde kullan. Kimseyle paylaşma. Bu sayfa herhangi bir sunucuya kod göndermez.</small>
+</section>
+<section id="error" hidden class="error"></section>
+</main>
+<script>
+(function(){
+'use strict';
+const query=new URLSearchParams(location.search);
+const code=query.get('code');
+const error=query.get('error');
+const detail=query.get('error_description');
+try{history.replaceState(null,'',location.pathname);}catch(_){}
+const status=document.getElementById('status');
+if(error){status.textContent='Tesla yetkilendirmesi tamamlanamadı.';const e=document.getElementById('error');e.textContent=error+(detail?' - '+detail:'');e.hidden=false;return;}
+if(!code){status.textContent='Bu sayfa Tesla OAuth yönlendirmesinden açıldığında yetki kodu görüntüler.';return;}
+status.textContent='Tesla yönlendirmesi tamamlandı. Kodu kendi yetkilendirme aracına gir.';
+document.getElementById('code').textContent=code;
+document.getElementById('result').hidden=false;
+document.getElementById('copy').addEventListener('click',async function(){
+ try{await navigator.clipboard.writeText(code);this.textContent='Kopyalandı';}
+ catch(_){this.textContent='Kodu seçip elle kopyala';}
+});
+})();
+</script>
+</body>
+</html>
