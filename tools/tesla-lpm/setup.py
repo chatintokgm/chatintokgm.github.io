@@ -21,6 +21,7 @@ DIR = Path.home() / ".config" / "tesla-lpm"
 CLIENT = DIR / "client.json"
 PENDING = DIR / "oauth-pending.json"
 TOKENS = DIR / "tokens.json"
+VEHICLE = DIR / "vehicle.json"
 
 class SetupError(Exception):
     pass
@@ -179,19 +180,112 @@ def pair():
     print(f"https://www.tesla.com/_ak/{DOMAIN}")
     print("Arac anahtar kartini hazir tut. Bu program araca komut gondermez.")
 
+
+def get_json(url, token):
+    if not url.startswith(FLEET + "/api/1/"):
+        raise SetupError("Beklenmeyen Fleet API adresi.")
+    req = Request(url, headers={"Authorization": f"Bearer {token}",
+                                "Accept": "application/json",
+                                "User-Agent": "TeslaLPM-Setup/1"}, method="GET")
+    try:
+        with urlopen(req, timeout=25) as response:
+            status, body = response.status, response.read(131073)
+    except HTTPError as exc:
+        status, body = exc.code, exc.read(131073)
+    except URLError as exc:
+        raise SetupError(f"HTTPS baglantisi kurulamadi: {type(exc.reason).__name__}") from exc
+    if len(body) > 131072:
+        raise SetupError("Tesla yaniti cok buyuk.")
+    try:
+        data = json.loads(body)
+    except ValueError:
+        data = {}
+    return status, data if isinstance(data, dict) else {}
+
+
+def user_token():
+    data = read_private(TOKENS)
+    token = data.get("access_token")
+    if not isinstance(token, str) or not token:
+        raise SetupError("OAuth access_token dosyada yok.")
+    if int(data.get("expires_at", 0)) > int(time.time()) + 120:
+        return token
+    c = credentials()
+    refresh = data.get("refresh_token")
+    if not isinstance(refresh, str) or not refresh:
+        raise SetupError("Yenileme tokeni eksik. OAuth'u yeniden tamamla.")
+    status, response = post(TOKEN_ENDPOINT, {
+        "grant_type": "refresh_token",
+        "client_id": c["client_id"],
+        "client_secret": c["client_secret"],
+        "refresh_token": refresh})
+    check(status, response, "Token refresh")
+    newtoken = response.get("access_token")
+    if not isinstance(newtoken, str) or not newtoken:
+        raise SetupError("Yeni access_token donmedi.")
+    newrefresh = response.get("refresh_token", refresh)
+    if not isinstance(newrefresh, str) or not newrefresh:
+        raise SetupError("Yeni refresh_token gecersiz.")
+    lifetime = response.get("expires_in", 0)
+    if not isinstance(lifetime, int) or lifetime < 1:
+        raise SetupError("Gecersiz token omru.")
+    write_private(TOKENS, {
+        "access_token": newtoken, "refresh_token": newrefresh,
+        "expires_at": int(time.time()) + lifetime})
+    return newtoken
+
+
+def verify():
+    """Read-only list + fleet_status. Never invokes a vehicle command."""
+    token = user_token()
+    status, response = get_json(FLEET + "/api/1/vehicles", token)
+    check(status, response, "Vehicle list")
+    vehicles = response.get("response")
+    if not isinstance(vehicles, list):
+        raise SetupError("Arac listesi beklenen bicimde degil.")
+    selected = [v.get("vin") for v in vehicles
+                if isinstance(v, dict) and isinstance(v.get("vin"), str)
+                and len(v["vin"]) == 17 and v["vin"].isascii() and v["vin"].isalnum()]
+    if len(selected) != 1:
+        raise SetupError(f"Tek arac secilemiyor (bulunan: {len(selected)}). Hicbir komut gonderilmedi.")
+    vin = selected[0]
+    status, response = post(FLEET + "/api/1/vehicles/fleet_status",
+                            {"vins": [vin]}, token=token, json_body=True)
+    check(status, response, "Fleet status")
+    info = response.get("response")
+    if not isinstance(info, dict):
+        raise SetupError("Fleet status beklenen bicimde degil.")
+    paired = info.get("key_paired_vins", [])
+    unpaired = info.get("unpaired_vins", [])
+    if not isinstance(paired, list) or not isinstance(unpaired, list):
+        raise SetupError("Key pairing listesi gecersiz.")
+    if vin in paired:
+        write_private(VEHICLE, {"vin": vin, "paired_verified_at": int(time.time())})
+        print("DOGRULANDI: Tesla sanal anahtari aracla eslesmis.")
+    elif vin in unpaired:
+        VEHICLE.unlink(missing_ok=True)
+        print("ESLESMEDI: Tesla uygulamasinda onay gorunse de Fleet API anahtari eslesmis bildirmiyor.")
+    else:
+        VEHICLE.unlink(missing_ok=True)
+        print("BILINMIYOR: Tesla eslesme durumunu net bildirmedi.")
+    print("Arac: 1 adet (VIN gizlendi). LPM komut gonderimi hala KAPALI.")
+    print("9.50 USD butce korumasi ve arac guvenlik kontrolleri kurulmadan komut yok.")
+
+
 def status():
     print("CLIENT:", "hazir" if CLIENT.is_file() else "eksik")
     print("OAuth:", "hazir" if TOKENS.is_file() else "eksik")
+    print("Sanal anahtar:", "Fleet API uzerinden dogrulandi" if VEHICLE.is_file() else "dogrulanmadi")
     print("Public key:", f"https://{DOMAIN}/.well-known/appspecific/com.tesla.3p.public-key.pem")
     print("Komut gonderimi KAPALI. 9.50 USD butce kapisi henuz etkinlestirilmedi.")
 
 def main():
     parser = argparse.ArgumentParser(description="Tesla LPM kurulum yardimcisi; arac komutu gondermez")
-    parser.add_argument("command", choices=("configure", "register", "auth-start", "auth-finish", "pair", "status"))
+    parser.add_argument("command", choices=("configure", "register", "auth-start", "auth-finish", "pair", "verify", "status"))
     args = parser.parse_args()
     try:
         {"configure": configure, "register": register, "auth-start": auth_start,
-         "auth-finish": auth_finish, "pair": pair, "status": status}[args.command]()
+         "auth-finish": auth_finish, "pair": pair, "verify": verify, "status": status}[args.command]()
     except (SetupError, KeyboardInterrupt) as exc:
         print(f"HATA: {exc or 'Kullanici tarafindan durduruldu'}", file=sys.stderr)
         return 1
