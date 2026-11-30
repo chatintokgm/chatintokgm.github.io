@@ -61,6 +61,7 @@ def run(*, car_id: int, report_seconds: int, until_seconds: int) -> int:
     client.username_pw_set(config['MQTT_USERNAME'], config['MQTT_PASSWORD'])
     client.reconnect_delay_set(min_delay=2, max_delay=60)
     last_seen: tuple | None = None
+    last_logged_mono = float('-inf')
 
     def connect(cli, _userdata, _flags, reason, _properties):
         # After reconnection, previously observed messages cannot be assumed current.
@@ -97,6 +98,7 @@ def run(*, car_id: int, report_seconds: int, until_seconds: int) -> int:
         deadline = (start_mono + until_seconds) if until_seconds else None
         next_report = start_mono
         while not stopping.is_set():
+            # Avoid logging unchanged state more than once per 15 minutes.
             mono = time.monotonic()
             if deadline is not None and mono >= deadline:
                 break
@@ -107,10 +109,11 @@ def run(*, car_id: int, report_seconds: int, until_seconds: int) -> int:
                           report['retained_alan'], report['yeni_alan'],
                           report['eksik_alan'], report['simulasyon_hedefi'],
                           report['neden'])
-                if status != last_seen or mono - next_report < 2:
+                if status != last_seen or mono - last_logged_mono >= 900:
                     print(json.dumps({'zaman_utc': datetime.now(timezone.utc).isoformat(),
                                       **report}, ensure_ascii=False), flush=True)
                     last_seen = status
+                    last_logged_mono = mono
                 next_report = mono + report_seconds
             stopping.wait(timeout=min(1.0, max(0.05, next_report - mono)))
         return 0
