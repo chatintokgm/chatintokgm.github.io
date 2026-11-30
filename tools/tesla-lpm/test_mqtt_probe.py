@@ -39,6 +39,29 @@ class ProbeTests(unittest.TestCase):
         self.assertNotIn('39.9', str(report))
         self.assertNotIn('5YJ11111111111111', str(report))
 
+    def test_since_parsing(self):
+        from datetime import timezone
+        ts = parse_value('since', b'2026-11-30T14:15:00Z')
+        self.assertIsNotNone(ts)
+        self.assertEqual(ts.tzinfo, timezone.utc)
+        self.assertIsNone(parse_value('since', b'not-a-date'))
+
+    def test_since_is_state_transition_not_freshness(self):
+        self.collector.consume(self.prefix + 'since', b'2026-11-30T14:15:00Z',
+                               retained=True, now_mono=11)
+        report = self.collector.report()
+        self.assertIn('son_durum_degisimi_dakika', report)
+        self.assertEqual(report['yeni_mesaj_alan_sayisi'], 0)
+
+    def test_healthy_report(self):
+        self.collector.consume(self.prefix + 'healthy', b'true',
+                               retained=False, now_mono=11)
+        self.assertIs(self.collector.report()['kaydedici_saglikli'], True)
+
+    def test_missing_climate_keeper_is_reported(self):
+        report = self.collector.report()
+        self.assertIn('yok', report['climate_keeper_mqtt_durumu'])
+
     def test_wrong_car(self):
         self.collector.consume('teslamate/cars/2/state', b'online', retained=False, now_mono=11)
         self.assertEqual(self.collector.report()['alan_sayisi'], 0)
