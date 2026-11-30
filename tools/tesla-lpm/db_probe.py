@@ -61,8 +61,9 @@ def timestamp_age_minutes(value, *, now):
         return None
     try:
         date = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        # TeslaMate PostgreSQL stores timestamp-without-time-zone in UTC.
         if date.tzinfo is None:
-            return None
+            date = date.replace(tzinfo=timezone.utc)
         seconds = (now - date.astimezone(timezone.utc)).total_seconds()
         return round(seconds / 60) if 0 <= seconds <= 365 * 86400 else None
     except (ValueError, OverflowError):
