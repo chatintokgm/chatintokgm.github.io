@@ -38,6 +38,15 @@ def sanitized_report(collector: Collector, simulator: Simulator,
     }
 
 
+def wait_for_mqtt_connack(event: threading.Event, collector: Collector,
+                          *, timeout_seconds: float = 8.0) -> None:
+    """A successful TCP connect alone does not prove MQTT auth/CONNACK."""
+    if not event.wait(timeout=timeout_seconds):
+        raise ProbeError('MQTT CONNACK 8 saniye icinde gelmedi; test BASARISIZ')
+    if not collector.connected:
+        raise ProbeError(collector.error or 'MQTT baglantisi onaylanmadi')
+
+
 def run(*, car_id: int, report_seconds: int, until_seconds: int) -> int:
     if not 10 <= report_seconds <= 3600:
         raise ProbeError('Rapor araligi 10-3600 saniye olmali')
@@ -55,6 +64,7 @@ def run(*, car_id: int, report_seconds: int, until_seconds: int) -> int:
     collector = Collector(home, car_id, config.get('MQTT_NAMESPACE', ''))
     simulator = Simulator(collector)
     stopping = threading.Event()
+    connack = threading.Event()
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2,
                          client_id='tesla-lpm-observer-' + secrets.token_hex(6),
                          protocol=mqtt.MQTTv311)
@@ -70,12 +80,17 @@ def run(*, car_id: int, report_seconds: int, until_seconds: int) -> int:
         simulator.park_since_mono = None
         collector.connected = not reason.is_failure
         if collector.connected:
-            cli.subscribe(collector.prefix + '+', qos=0)
+            result, _mid = cli.subscribe(collector.prefix + '+', qos=0)
+            if result != mqtt.MQTT_ERR_SUCCESS:
+                collector.error = 'MQTT topic aboneligi basarisiz'
+                collector.connected = False
         else:
             collector.error = 'MQTT yetkilendirme sorunu'
+        connack.set()
 
     def disconnected(_cli, _userdata, _flags, _reason, _properties):
         collector.connected = False
+        connack.set()  # Fail the initial health check rather than falsely pass.
         with collector.lock:
             collector.data.clear()
         simulator.park_since_mono = None
@@ -94,6 +109,9 @@ def run(*, car_id: int, report_seconds: int, until_seconds: int) -> int:
         # The existing Mosquitto Docker port is bound on localhost:1883.
         client.connect('127.0.0.1', 1883, keepalive=30)
         client.loop_start()
+        wait_for_mqtt_connack(connack, collector)
+        # Allow an initial retained MQTT snapshot to arrive before reporting.
+        stopping.wait(timeout=0.5)
         start_mono = time.monotonic()
         deadline = (start_mono + until_seconds) if until_seconds else None
         next_report = start_mono
@@ -116,6 +134,8 @@ def run(*, car_id: int, report_seconds: int, until_seconds: int) -> int:
                     last_logged_mono = mono
                 next_report = mono + report_seconds
             stopping.wait(timeout=min(1.0, max(0.05, next_report - mono)))
+        if not collector.connected:
+            raise ProbeError('MQTT baglantisi testi sonunda aktif degil')
         return 0
     except (OSError, RuntimeError, ValueError) as exc:
         raise ProbeError('Yerel MQTT servisine baglanilamadi (' + type(exc).__name__ + ')') from exc
