@@ -23,7 +23,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Validate installer shell syntax
-        run: bash -n tools/tesla-lpm/upgrade-drive-watcher.sh tools/tesla-lpm/install-park-watcher.sh
+        run: bash -n tools/tesla-lpm/install-v3.sh tools/tesla-lpm/manage-v3.sh tools/tesla-lpm/upgrade-drive-watcher.sh tools/tesla-lpm/install-park-watcher.sh
       - name: Static compile
         run: python -m compileall -q tools/tesla-lpm
       - name: Run offline safety tests (no Tesla API calls)
