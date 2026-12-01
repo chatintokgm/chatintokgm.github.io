@@ -19,8 +19,8 @@ WITH s AS (
 )
 SELECT json_build_object(
   'state', s.state,
-  'state_since', s.start_date,
-  'position_since', p.date,
+  'state_since', s.start_date AT TIME ZONE 'UTC',
+  'position_since', p.date AT TIME ZONE 'UTC',
   'latitude', p.latitude,
   'longitude', p.longitude,
   'battery_level', p.battery_level,
@@ -61,9 +61,10 @@ def timestamp_age_minutes(value, *, now):
         return None
     try:
         date = datetime.fromisoformat(value.replace("Z", "+00:00"))
-        # TeslaMate PostgreSQL stores timestamp-without-time-zone in UTC.
+        # Never infer timezone from a naive datetime, which could be local.
+        # DB query converts TeslaMate UTC-naive columns to timezone-aware JSON.
         if date.tzinfo is None:
-            date = date.replace(tzinfo=timezone.utc)
+            return None
         seconds = (now - date.astimezone(timezone.utc)).total_seconds()
         return round(seconds / 60) if 0 <= seconds <= 365 * 86400 else None
     except (ValueError, OverflowError):
