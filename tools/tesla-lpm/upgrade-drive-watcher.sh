@@ -6,7 +6,7 @@ umask 077
 
 DIR="$HOME/tesla-lpm/setup"
 PY="$HOME/tesla-lpm/venv/bin/python"
-REV="2aa66da4d1d8cf218633c58c89445ec834148197"
+REV="eedcc3ba5c46b476925bc4a9d09494f061b8bfb9"
 BASE="https://raw.githubusercontent.com/chatintokgm/chatintokgm.github.io/$REV/tools/tesla-lpm"
 SERVICE="tesla-lpm-park-watch.service"
 
