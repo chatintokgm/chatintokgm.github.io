@@ -59,6 +59,14 @@ def assess(e: Evidence) -> dict:
         'son_durum_degisimi_sn': e.state_age_s,
         'son_konum_sn': e.position_age_s,
         'son_suruse_bitis_sn': e.last_drive_end_age_s,
+        'son_suruse_baslangic_sn': e.last_drive_start_age_s,
+        'aktif_surus_kaydi': e.active_drive if e.active_drive is not None else 'bilinmiyor',
+        'son_surus_kapandi': e.last_drive_end_age_s is not None,
+        'pozisyon_son_suruse_ait': (
+            e.latest_position_drive_id == e.last_drive_id
+            if e.latest_position_drive_id is not None and e.last_drive_id is not None
+            else 'bilinmiyor'
+        ),
         'park_olayi': 'DOGRULANMADI',
         'neden': '',
         'uyari': 'Park olayi, klima/occupancy/nobetci guvenligini kanitlamaz',
@@ -69,8 +77,10 @@ def assess(e: Evidence) -> dict:
         return report
     if e.state not in ('online', 'charging'):
         return reject('Arac online/charging degil')
-    if e.active_drive is not False:
-        return reject('Aktif surus veya belirsiz surus kaydi')
+    if e.active_drive is True:
+        return reject('TeslaMate veritabaninda bitmemis bir surus var; komut engellendi')
+    if e.active_drive is None:
+        return reject('TeslaMate aktif surus bilgisi bilinmiyor; komut engellendi')
     if e.last_drive_end_age_s is None:
         return reject('Bitmis surus bilinmiyor')
     if e.last_drive_end_age_s < 120:
