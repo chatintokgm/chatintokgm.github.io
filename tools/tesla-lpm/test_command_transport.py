@@ -26,7 +26,7 @@ class CommandTransportTest(unittest.TestCase):
                          claims=self.root/"attempts")
     def test_no_marker_blocks(self):
         self.assertEqual(self.run_blocked(LiveDecision("on","safe")).status,"BLOCKED")
-        self.assertEqual(self.budget.total(NOW),0)
+        self.assertEqual(self.budget.used_musd(NOW),0)
     def test_invalid_safety_blocks(self):
         self.assertEqual(self.run_blocked(LiveDecision(None,"unsafe")).status,"BLOCKED")
     def test_mismatched_target_blocks(self):
