@@ -89,7 +89,9 @@ def assess(e: Evidence) -> dict:
         return reject('Son park olayi 20 dakikadan eski')
     if e.position_age_s is None or e.position_age_s > 1200:
         return reject('Pozisyon 20 dakikadan eski veya yok')
-    if e.position_age_s + 180 < e.last_drive_end_age_s:
+    # A newer GPS point has a SMALLER age. Reject only a GPS point
+    # that predates the completed drive by over 3 minutes.
+    if e.position_age_s > e.last_drive_end_age_s + 180:
         return reject('Pozisyon son park olayindan cok daha eski')
     if e.last_drive_start_age_s is None or e.last_drive_start_age_s < e.last_drive_end_age_s:
         return reject('Surus zamanlari tutarsiz')
