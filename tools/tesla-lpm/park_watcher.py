@@ -67,9 +67,19 @@ def dry_plan(car_id: int, *, now: datetime) -> dict:
     if candidate.event_id is None:
         return {'durum': 'BEKLE', 'neden': candidate.reason,
                 'konum': 'belirsiz', 'lpm_komutu_gonderildi': False}
+    # This is only a local *candidate*. It is NEVER authorization to actuate.
+    # Full occupancy, sentry, doors, and climate keeper require fresh Fleet
+    # telemetry at the separately approved command stage.
+    if pos.battery_level is None:
+        return {'durum': 'BEKLE', 'neden': 'TeslaMate batarya yuzdesi eksik',
+                'konum': 'belirsiz', 'lpm_komutu_gonderildi': False}
+    target = 'on' if candidate.place == 'Home' or pos.battery_level < 25 else 'off'
+    if target == 'on' and pos.is_climate_on is not False:
+        return {'durum': 'BEKLE', 'neden': 'Klima acik veya durumu bilinmiyor',
+                'konum': 'belirsiz', 'lpm_komutu_gonderildi': False}
     return {'durum': 'KURU_TEST', 'neden': candidate.reason,
-            'konum': candidate.place, 'lpm_komutu_gonderildi': False,
-            'olay': candidate.event_id}
+            'konum': candidate.place, 'hedef_adayi': target,
+            'lpm_komutu_gonderildi': False, 'olay': candidate.event_id}
 
 
 def run(*, car_id: int, settle_seconds: int = SETTLE_SECONDS) -> int:
