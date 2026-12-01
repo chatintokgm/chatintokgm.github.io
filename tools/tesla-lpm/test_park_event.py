@@ -28,7 +28,9 @@ class Tests(unittest.TestCase):
     def test_unknown_drive(self): self.assertEqual(self.check(active_drive=None),'DOGRULANMADI')
     def test_recent_drive_end(self): self.assertEqual(self.check(last_drive_end_age_s=30),'DOGRULANMADI')
     def test_old_gps(self): self.assertEqual(self.check(position_age_s=1500),'DOGRULANMADI')
-    def test_gps_before_park(self): self.assertEqual(self.check(position_age_s=10,last_drive_end_age_s=500),'DOGRULANMADI')
+    def test_gps_before_park(self): self.assertEqual(self.check(position_age_s=700,last_drive_end_age_s=400),'DOGRULANMADI')
+    def test_gps_after_park_does_not_block(self):
+        self.assertNotEqual(self.check(position_age_s=10,last_drive_end_age_s=500),'DOGRULANMADI')
     def test_other_drive(self): self.assertEqual(self.check(latest_position_drive_id=16),'DOGRULANMADI')
     def test_null_drive_on_position(self): self.assertNotEqual(self.check(latest_position_drive_id=None),'DOGRULANMADI')
     def test_bad_drive_times(self): self.assertEqual(self.check(last_drive_start_age_s=100),'DOGRULANMADI')
