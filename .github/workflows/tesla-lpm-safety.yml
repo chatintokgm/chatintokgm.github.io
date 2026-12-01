@@ -22,6 +22,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Validate installer shell syntax
+        run: bash -n tools/tesla-lpm/upgrade-drive-watcher.sh tools/tesla-lpm/install-park-watcher.sh
       - name: Static compile
         run: python -m compileall -q tools/tesla-lpm
       - name: Run offline safety tests (no Tesla API calls)
