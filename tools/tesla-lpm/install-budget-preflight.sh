@@ -4,7 +4,7 @@ set -Eeuo pipefail
 umask 077
 
 DIR="$HOME/tesla-lpm/setup"
-REV="282e41c8cf62798991fd96f9958db0c4c9bb731a"
+REV="704bd55b10704df6b1a4ba681a8b9ea177c0dca1"
 BASE="https://raw.githubusercontent.com/chatintokgm/chatintokgm.github.io/$REV/tools/tesla-lpm"
 mkdir -p "$DIR"
 
