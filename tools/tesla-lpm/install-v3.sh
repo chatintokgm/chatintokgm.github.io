@@ -11,7 +11,7 @@ BASE_DIR="$HOME/tesla-lpm"
 DIR="$BASE_DIR/setup"
 PY="$BASE_DIR/venv/bin/python"
 SERVICE="tesla-lpm-park-watch.service"
-REV="b74e702281bb2b8f0b23f314e735f90d90354f6d"
+REV="078902c424727c08477efa1e5458fd5a8f1fd742"
 BASE="https://raw.githubusercontent.com/chatintokgm/chatintokgm.github.io/$REV/tools/tesla-lpm"
 STAGE="$(mktemp -d "$BASE_DIR/.v3-stage.XXXXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
