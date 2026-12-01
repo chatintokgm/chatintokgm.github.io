@@ -44,6 +44,9 @@ def plan_park(park: ParkEvidence, pos: DbEvidence,
         return ParkPlan(None,None,"Arac durum istikrari 2 dakikadan az")
     if pos.state != "online" or pos.active_drive is not False:
         return ParkPlan(None,None,"Anlik DB online veya park kaniti yok")
+    if (pos.drive_id is not None and park.latest_position_drive_id is not None
+            and pos.drive_id != park.latest_position_drive_id):
+        return ParkPlan(None,None,"Iki veritabani okumasi arasinda park kaydi degisti")
     if pos.position_age_s is None or pos.position_age_s > 1200:
         return ParkPlan(None,None,"Guncel park konumu bulunamadi")
     if pos.speed != 0:
@@ -137,7 +140,9 @@ def main():
         result=execute_once(now=datetime.now(timezone.utc),car_id=args.car_id,
                             request_execution=args.execute)
         print(json.dumps(result,ensure_ascii=False,indent=2))
-        return 0 if result["durum"] in ("KURU_TEST","BEKLE","DEVRE_DISI","SINIR") else 1
+        # Expected blocks, successful ACK and no-retry failures must not cause
+        # systemd to automatically rerun a potentially billable event.
+        return 0 if result["durum"] != "HATA" else 1
     except Exception:
         # Never disclose credentials, VIN, raw coordinates or remote response.
         print(json.dumps({"durum":"HATA","neden":"Gizli ayrintilar saklandi; API veya DB denetimi basarisiz",
