@@ -10,6 +10,21 @@ class Tests(unittest.TestCase):
     def test_7min_old_position(self): self.assertNotEqual(self.check(position_age_s=419),'DOGRULANMADI')
     def test_old_drive(self): self.assertEqual(self.check(last_drive_end_age_s=2000),'DOGRULANMADI')
     def test_open_drive(self): self.assertEqual(self.check(active_drive=True),'DOGRULANMADI')
+    def test_unfinished_drive_diagnostic(self):
+        report=assess(replace(BASE,active_drive=True,last_drive_end_age_s=None))
+        self.assertTrue(report['aktif_surus_kaydi'])
+        self.assertFalse(report['son_surus_kapandi'])
+        self.assertIn('bitmemis',report['neden'])
+        self.assertEqual(report['lpm_komutu'],'GONDERILMEDI')
+    def test_no_active_drive_diagnostic(self):
+        report=assess(BASE)
+        self.assertIs(report['aktif_surus_kaydi'],False)
+        self.assertTrue(report['son_surus_kapandi'])
+        self.assertTrue(report['pozisyon_son_suruse_ait'])
+    def test_unknown_drive_diagnostic(self):
+        report=assess(replace(BASE,active_drive=None))
+        self.assertEqual(report['aktif_surus_kaydi'],'bilinmiyor')
+        self.assertEqual(report['park_olayi'],'DOGRULANMADI')
     def test_unknown_drive(self): self.assertEqual(self.check(active_drive=None),'DOGRULANMADI')
     def test_recent_drive_end(self): self.assertEqual(self.check(last_drive_end_age_s=30),'DOGRULANMADI')
     def test_old_gps(self): self.assertEqual(self.check(position_age_s=1500),'DOGRULANMADI')
