@@ -34,8 +34,41 @@ class TestLiveGuard(unittest.TestCase):
             self.assertIsNone(evaluate(p).target,name)
     def test_old_blocks(self):
         for name in ("drive_state","charge_state","climate_state","vehicle_state"):
-            p=payload();p["response"][name]["timestamp"]-=121000
+            p=payload();p["response"][name]["timestamp"]-=181000
             self.assertIsNone(evaluate(p).target,name)
+    def test_150_second_park_delay_still_accepts_live_blocks(self):
+        p=payload()
+        for x in p["response"].values():
+            x["timestamp"]-=160000
+        self.assertEqual(evaluate(p).target,"on")
+
+    def test_drive_block_missing_is_distinguished_from_stale(self):
+        p=payload()
+        del p["response"]["drive_state"]
+        missing=evaluate(p)
+        self.assertIsNone(missing.target)
+        self.assertIn("blok eksik: drive_state", missing.reason)
+        p=payload()
+        p["response"]["drive_state"]["timestamp"]-=190000
+        stale=evaluate(p)
+        self.assertIsNone(stale.target)
+        self.assertIn("blok eski: drive_state", stale.reason)
+        self.assertIn("190 saniye", stale.reason)
+
+    def test_drive_block_timestamp_missing_is_distinct(self):
+        p=payload()
+        del p["response"]["drive_state"]["timestamp"]
+        result=evaluate(p)
+        self.assertIsNone(result.target)
+        self.assertIn("zaman damgasi eksik: drive_state", result.reason)
+
+    def test_future_drive_timestamp_rejected(self):
+        p=payload()
+        p["response"]["drive_state"]["timestamp"]+=10000
+        result=evaluate(p)
+        self.assertIsNone(result.target)
+        self.assertIn("gelecekte: drive_state", result.reason)
+
     def test_no_active_drive(self):self.assertIsNone(evaluate(payload(),no_active_drive=False).target)
     def test_offline(self):self.assertIsNone(evaluate(payload(),db_online=False).target)
     def test_drive_shift(self):
