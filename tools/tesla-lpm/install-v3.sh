@@ -33,7 +33,7 @@ MODULES=(
 TESTS=(
     test_api_budget.py test_command_transport.py test_drive_watch.py
     test_event_controller.py test_live_guard.py test_park_watcher.py
-    test_lpm_daemon.py
+    test_lpm_daemon.py test_v3_preflight.py
 )
 
 echo '=== PİNLENMİŞ KODU İNDİR ==='
