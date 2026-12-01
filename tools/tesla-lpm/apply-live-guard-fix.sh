@@ -10,7 +10,7 @@ export PAGER=cat
 DIR="$HOME/tesla-lpm/setup"
 PY="$HOME/tesla-lpm/venv/bin/python"
 UNIT="tesla-lpm-park-watch.service"
-REV="0cc4b496c7ec1584d7064690b4a671f181e69df2"
+REV="1f61df7e4cb52ce0d9e27502b319329018cc082a"
 BASE="https://raw.githubusercontent.com/chatintokgm/chatintokgm.github.io/$REV/tools/tesla-lpm"
 STAGE="$(mktemp -d "$HOME/tesla-lpm/.live-guard-stage.XXXXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
