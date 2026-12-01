@@ -35,7 +35,8 @@ def _is_fresh(block: Any, now: datetime) -> bool:
 
 
 def evaluate_live(payload: Any, home: Home, *, now: datetime,
-                  db_online: bool, no_active_drive: bool) -> LiveDecision:
+                  db_online: bool, no_active_drive: bool,
+                  trusted_place: str | None = None) -> LiveDecision:
     """Return desired state only if every mandatory online/park/safety fact is fresh."""
     def block(reason: str) -> LiveDecision:
         return LiveDecision(None, reason)
@@ -63,11 +64,19 @@ def evaluate_live(payload: Any, home: Home, *, now: datetime,
     if drive.get("speed") not in (None, 0):
         return block("Hiz sifir degil")
     latitude, longitude = drive.get("latitude"), drive.get("longitude")
-    if type(latitude) not in (int, float) or type(longitude) not in (int, float):
-        return block("Canli GPS yok")
-    place = classify_home(home, float(latitude), float(longitude))
-    if place is None:
-        return block("Ev mesafe siniri belirsiz")
+    if type(latitude) in (int, float) and type(longitude) in (int, float):
+        live_place = classify_home(home, float(latitude), float(longitude))
+        if live_place is None:
+            return block("Canli GPS siniri belirsiz")
+        if trusted_place in ("Home", "Away") and trusted_place != live_place:
+            return block("Canli GPS ve TeslaMate konumu uyusmuyor")
+        place = live_place
+    elif trusted_place in ("Home", "Away"):
+        # Only the caller's verified completed-drive park event may supply
+        # trusted_place. Never infer it from retained MQTT values alone.
+        place = trusted_place
+    else:
+        return block("Canli GPS veya dogrulanmis park konumu yok")
     battery = charge.get("battery_level")
     if type(battery) is not int or not 0 <= battery <= 100:
         return block("Canli batarya yuzdesi gecersiz")
