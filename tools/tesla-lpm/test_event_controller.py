@@ -22,6 +22,8 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(p.place,"Away")
     def test_active_drive_blocks(self):
         self.assertIsNone(self.plan(pos=replace(POS,active_drive=True)).event_id)
+    def test_conflicting_position_id_blocks(self):
+        self.assertIsNone(self.plan(pos=replace(POS,drive_id=123)).event_id)
     def test_recent_state_blocks(self):
         self.assertIsNone(self.plan(p=replace(PARK,state_age_s=20)).event_id)
     def test_old_drive_blocks(self):
