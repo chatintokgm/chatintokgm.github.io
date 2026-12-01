@@ -47,7 +47,7 @@ SQL = """SELECT json_build_object(
 FROM (
   SELECT id, end_date FROM drives
   WHERE car_id={car_id} AND end_date IS NOT NULL
-  ORDER BY end_date DESC, id DESC LIMIT 1
+  ORDER BY id DESC LIMIT 1
 ) AS d;"""
 
 
@@ -146,6 +146,10 @@ def inspect_once(cursor: Cursor, latest: CompletedDrive | None, *,
                  settle_seconds: int = SETTLE_SECONDS) -> dict | None:
     """Returns one privacy-safe log record or None. Never calls Fleet or sends commands."""
     if latest is None:
+        if cursor.value is None:
+            cursor.save(0)
+            return {'durum': 'BAZ_ALINDI', 'neden': 'Henuz tamamlanmis surus yok',
+                    'son_surus_id': 0, 'lpm_komutu_gonderildi': False}
         return None
     if cursor.value is None:
         cursor.save(latest.id)
@@ -211,8 +215,14 @@ def main() -> int:
     parser.add_argument('--car-id', type=int, default=1)
     parser.add_argument('--poll-seconds', type=int, default=DEFAULT_POLL_SECONDS)
     parser.add_argument('--settle-seconds', type=int, default=SETTLE_SECONDS)
+    parser.add_argument('--check-db', action='store_true', help='Tek salt okunur DB baglanti kontrolu')
     args = parser.parse_args()
     try:
+        if args.check_db:
+            latest = read_latest_completed(args.car_id)
+            print(json.dumps({'db': 'OK', 'son_tamamlanan_surus_id': latest.id if latest else None,
+                              'lpm_komutu_gonderildi': False}, ensure_ascii=False))
+            return 0
         return run(car_id=args.car_id, poll_seconds=args.poll_seconds,
                    settle_seconds=args.settle_seconds)
     except (WatchError, OSError, ValueError):
