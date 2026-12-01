@@ -12,7 +12,10 @@ from zoneinfo import ZoneInfo
 from location import Home, classify_home
 
 ISTANBUL = ZoneInfo("Europe/Istanbul")
-MAX_BLOCK_AGE_SECONDS = 120
+# The daemon waits 150 s after drive end and polls every 30 s. A 120 s
+# block threshold guaranteed rejecting unchanged park-state blocks.
+# Allow 180 s only alongside the independent, post-Fleet TeslaMate recheck.
+MAX_BLOCK_AGE_SECONDS = 180
 
 
 @dataclass(frozen=True)
@@ -34,6 +37,29 @@ def _is_fresh(block: Any, now: datetime) -> bool:
     return 0 <= age <= MAX_BLOCK_AGE_SECONDS
 
 
+def _block_diagnostic(name: str, value: Any, now: datetime) -> str:
+    """Privacy-safe reason, distinguishing missing from stale block metadata.
+
+    No VIN, token, GPS, cabin state, or raw vehicle response is logged.
+    """
+    if not isinstance(value, dict):
+        return f"Canli blok eksik: {name}"
+    millis = value.get("timestamp")
+    if type(millis) not in (int, float):
+        return f"Canli zaman damgasi eksik: {name}"
+    try:
+        age = now.timestamp() - float(millis) / 1000
+        if not __import__("math").isfinite(age):
+            return f"Canli zaman damgasi gecersiz: {name}"
+    except (OverflowError, ValueError):
+        return f"Canli zaman damgasi gecersiz: {name}"
+    if age < 0:
+        return f"Canli zaman damgasi gelecekte: {name}"
+    if age > MAX_BLOCK_AGE_SECONDS:
+        return f"Canli blok eski: {name} ({int(age)} saniye)"
+    return f"Canli blok dogrulanamadi: {name}"
+
+
 def evaluate_live(payload: Any, home: Home, *, now: datetime,
                   db_online: bool, no_active_drive: bool,
                   trusted_place: str | None = None) -> LiveDecision:
@@ -53,7 +79,7 @@ def evaluate_live(payload: Any, home: Home, *, now: datetime,
     for name in ("drive_state", "charge_state", "climate_state", "vehicle_state"):
         value = car.get(name)
         if not _is_fresh(value, now):
-            return block(f"Canli veri eksik veya eski: {name}")
+            return block(_block_diagnostic(name, value, now))
         blocks[name] = value
     drive, charge, climate, vehicle = (blocks[k] for k in
                                       ("drive_state", "charge_state", "climate_state", "vehicle_state"))
