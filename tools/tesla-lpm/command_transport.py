@@ -11,7 +11,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from decimal import Decimal
 from hashlib import sha256
 import os
 from pathlib import Path
@@ -21,7 +20,7 @@ import subprocess
 import tempfile
 import time
 
-from budget import BudgetLedger
+from api_budget import Budget
 from live_guard import LiveDecision
 
 IMAGE = "tesla/vehicle-command:latest"
@@ -91,7 +90,7 @@ def claim_event(event_id: str, directory: Path) -> bool:
 
 
 def send_once(*, decision: LiveDecision, expected_target: str,
-              event_id: str, now: datetime, budget: BudgetLedger,
+              event_id: str, now: datetime, budget: Budget,
               gate: Path = GATE, key_path: Path = PRIVATE_KEY,
               claims: Path | None = None) -> SendResult:
     """Issue at most one command after external live evaluation.
@@ -130,10 +129,10 @@ def send_once(*, decision: LiveDecision, expected_target: str,
         latch_dir = claims or (gate.parent / "command-attempts")
         if not claim_event(event_id, latch_dir):
             return SendResult("BLOCKED", "Parking event already attempted")
-        # Charge conservatively even if Tesla CLI later rejects the request.
-        reservation_id = budget.reserve(now, amount=Decimal("0.10"))
-        if reservation_id is None:
-            return SendResult("BLOCKED", "9.50 USD local estimated budget exceeded")
+        # Reserve the exact official command price ($0.001), permanently.
+        # Failed and ambiguous requests are not refunded.
+        if not budget.reserve(event_id, "command", now):
+            return SendResult("BLOCKED", "9.50 USD local budget, event or daily cap reached")
         try:
             token = user_token()
             with tempfile.NamedTemporaryFile(
@@ -151,14 +150,13 @@ def send_once(*, decision: LiveDecision, expected_target: str,
                 success = result.returncode == 0
             finally:
                 path.unlink(missing_ok=True)
-            budget.outcome(reservation_id, success)
             return SendResult(
                 "ACK_UNVERIFIED" if success else "FAILED_NO_RETRY",
                 "Vehicle command acknowledged, not independently state-verified"
                 if success else "Vehicle command rejected/unknown; no retries",
             )
         except Exception:
-            budget.outcome(reservation_id, False)
+            # Never refund a reserved API operation; Tesla may bill failed requests.
             return SendResult("FAILED_NO_RETRY", "Command outcome uncertain; no retries")
     except (OSError, ValueError, CommandBlocked):
         return SendResult("BLOCKED", "Local prerequisites invalid")
