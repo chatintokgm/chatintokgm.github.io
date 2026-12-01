@@ -10,7 +10,7 @@ export PAGER=cat
 ROOT="$HOME/tesla-lpm"
 DIR="$ROOT/setup"
 PY="$ROOT/venv/bin/python"
-REV="42eb0a55643b8767f03f85ea03efc451e39933ec"
+REV="3b0d05fbef3a3574c55ecdecd39aa0bff2a3ca16"
 BASE="https://raw.githubusercontent.com/chatintokgm/chatintokgm.github.io/$REV/tools/tesla-lpm"
 STAGE="$(mktemp -d "$ROOT/.manual-stage.XXXXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
