@@ -4,7 +4,7 @@ set -Eeuo pipefail
 umask 077
 
 DIR="$HOME/tesla-lpm/setup"
-REV="aa936ea909bc6527e203d6624fb1288758ce9f4c"
+REV="4fb260ed038ecbff0fdfeb994ca598a639d03c04"
 BASE="https://raw.githubusercontent.com/chatintokgm/chatintokgm.github.io/$REV/tools/tesla-lpm"
 mkdir -p "$DIR"
 
@@ -26,6 +26,9 @@ python3 "$DIR/budget_status.py" --days 30 --parking-per-day 7 --commands-per-day
 echo "== SINGLE READ-ONLY PARK EVENT PLAN (NO TESLA API) =="
 python3 "$DIR/event_controller.py"
 
-echo "BUDGET: monthly Tesla credit $10; local app estimated stop $9.50."
+echo "== UNFINISHED DRIVE DIAGNOSTIC (NO TESLA API) =="
+python3 "$DIR/park_event.py"
+
+echo 'BUDGET: monthly Tesla credit $10; local app estimated stop $9.50.'
 echo "NO WAKE, NO TESLA API REQUEST, NO VEHICLE COMMAND."
 echo "Existing tesla-lpm-observer.service remains unchanged."
