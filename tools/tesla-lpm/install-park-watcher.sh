@@ -27,8 +27,9 @@ for name in park_plan.py park_watcher.py test_park_watcher.py; do
 done
 
 "$PY" -m compileall -q "$DIR"
-echo '== OFFLINE TESTS: NO TESLA API =='
-"$PY" -m unittest discover -s "$DIR" -p 'test_*.py'
+echo '== WATCHER + PARK CONTROLLER OFFLINE TESTS: NO TESLA API =='
+"$PY" -m unittest discover -s "$DIR" -p 'test_park_watcher.py'
+"$PY" -m unittest discover -s "$DIR" -p 'test_event_controller.py'
 
 UNIT="/etc/systemd/system/tesla-lpm-park-watch.service"
 sudo tee "$UNIT" >/dev/null <<'EOF'
