@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 from command_transport import (ENABLE_PHRASE, SendResult, claim_event,
                                command_args, gate_enabled, send_once)
-from budget import BudgetLedger
+from api_budget import Budget
 from live_guard import LiveDecision
 
 NOW=datetime(2026,12,1,10,tzinfo=timezone.utc)
@@ -14,7 +14,7 @@ class CommandTransportTest(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory()
         self.root=Path(self.tmp.name)
-        self.budget=BudgetLedger(self.root/"budget.sqlite")
+        self.budget=Budget(self.root/"api-budget.sqlite")
     def tearDown(self):
         self.budget.close()
         self.tmp.cleanup()
