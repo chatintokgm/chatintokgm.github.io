@@ -47,6 +47,24 @@ class TestLiveGuard(unittest.TestCase):
     def test_sentry(self):
         p=payload();p["response"]["vehicle_state"]["sentry_mode"]=True
         self.assertIsNone(evaluate(p).target)
+    def test_away_low_battery_sentry_on_blocks_lpm(self):
+        # LPM ON turns Sentry OFF; never silently reduce outside security.
+        p=payload()
+        p["response"]["drive_state"]["latitude"]=40.0
+        p["response"]["charge_state"]["battery_level"]=24
+        p["response"]["vehicle_state"]["sentry_mode"]=True
+        decision=evaluate(p)
+        self.assertIsNone(decision.target)
+        self.assertIn("Nobetci",decision.reason)
+
+    def test_away_sentry_on_allows_lpm_off(self):
+        # LPM OFF does not intentionally disable Sentry security.
+        p=payload()
+        p["response"]["drive_state"]["latitude"]=40.0
+        p["response"]["charge_state"]["battery_level"]=83
+        p["response"]["vehicle_state"]["sentry_mode"]=True
+        self.assertEqual(evaluate(p).target,"off")
+
     def test_occupancy_unknown(self):
         p=payload();p["response"]["vehicle_state"]["is_user_present"]=None
         self.assertIsNone(evaluate(p).target)
