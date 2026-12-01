@@ -17,7 +17,8 @@ def payload():
     }}
 def evaluate(p,**kwargs):
     return evaluate_live(p,HOME,now=kwargs.pop("now",NOW),db_online=kwargs.pop("db_online",True),
-                         no_active_drive=kwargs.pop("no_active_drive",True))
+                         no_active_drive=kwargs.pop("no_active_drive",True),
+                         trusted_place=kwargs.pop("trusted_place",None))
 class TestLiveGuard(unittest.TestCase):
     def test_home_on(self):self.assertEqual(evaluate(payload()).target,"on")
     def test_away_25_off(self):
@@ -75,6 +76,23 @@ class TestLiveGuard(unittest.TestCase):
     def test_battery_unknown(self):
         p=payload();p["response"]["charge_state"]["battery_level"]=None
         self.assertIsNone(evaluate(p).target)
+    def test_verified_park_location_without_live_gps(self):
+        p=payload()
+        del p["response"]["drive_state"]["latitude"]
+        del p["response"]["drive_state"]["longitude"]
+        self.assertEqual(evaluate(p,trusted_place="Home").target,"on")
+        self.assertIsNone(evaluate(p).target)
+
+    def test_location_disagreement_blocks(self):
+        p=payload()
+        self.assertIsNone(evaluate(p,trusted_place="Away").target)
+
+    def test_untrusted_location_name_blocks(self):
+        p=payload()
+        del p["response"]["drive_state"]["latitude"]
+        del p["response"]["drive_state"]["longitude"]
+        self.assertIsNone(evaluate(p,trusted_place="unknown").target)
+
     def test_invalid_payload(self):
         self.assertIsNone(evaluate({}).target)
 
