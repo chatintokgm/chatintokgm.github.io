@@ -6,7 +6,7 @@ umask 077
 
 DIR="$HOME/tesla-lpm/setup"
 PY="$HOME/tesla-lpm/venv/bin/python"
-REV="496326b8d6a2f3155b158ddecdc18c3776e31500"
+REV="6c3666a5e7cb7c2562b89890592f62d8cdc36c5b"
 BASE="https://raw.githubusercontent.com/chatintokgm/chatintokgm.github.io/$REV/tools/tesla-lpm"
 
 if [[ ! -x "$PY" ]]; then
