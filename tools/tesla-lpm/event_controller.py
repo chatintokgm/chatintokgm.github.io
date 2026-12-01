@@ -6,7 +6,6 @@ and an atomic per-park budget. No automatic wake and no retries.
 """
 from __future__ import annotations
 import argparse
-from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 import json
@@ -14,52 +13,14 @@ import sys
 
 from api_budget import Budget
 from command_transport import GATE, gate_enabled, send_once
-from hybrid_safety import Evidence as DbEvidence, read_evidence
+from hybrid_safety import read_evidence
 from live_guard import evaluate_live
-from location import Home, classify_home, read_home
-from park_event import Evidence as ParkEvidence, assess, query
+from location import read_home
+from park_event import query
+from park_plan import ParkPlan, plan_park
 
 
 BUDGET_FILE = Path.home()/".config"/"tesla-lpm"/"api-budget.sqlite"
-
-
-@dataclass(frozen=True)
-class ParkPlan:
-    event_id: str | None
-    place: str | None
-    reason: str
-
-
-def plan_park(park: ParkEvidence, pos: DbEvidence,
-              home: Home, *, now: datetime, car_id: int = 1) -> ParkPlan:
-    if now.tzinfo is None:
-        return ParkPlan(None,None,"Saat dilimi eksik")
-    from zoneinfo import ZoneInfo
-    if now.astimezone(ZoneInfo("Europe/Istanbul")).month in (7,8):
-        return ParkPlan(None,None,"Temmuz-Agustos otomasyonu kapali")
-    report = assess(park)
-    if report["park_olayi"] == "DOGRULANMADI":
-        return ParkPlan(None,None,report["neden"])
-    if park.state_age_s is None or park.state_age_s < 120:
-        return ParkPlan(None,None,"Arac durum istikrari 2 dakikadan az")
-    if pos.state != "online" or pos.active_drive is not False:
-        return ParkPlan(None,None,"Anlik DB online veya park kaniti yok")
-    if (pos.drive_id is not None and park.latest_position_drive_id is not None
-            and pos.drive_id != park.latest_position_drive_id):
-        return ParkPlan(None,None,"Iki veritabani okumasi arasinda park kaydi degisti")
-    if pos.position_age_s is None or pos.position_age_s > 1200:
-        return ParkPlan(None,None,"Guncel park konumu bulunamadi")
-    if pos.speed != 0:
-        return ParkPlan(None,None,"Son hiz sifir degil veya bilinmiyor")
-    if pos.latitude is None or pos.longitude is None:
-        return ParkPlan(None,None,"DB konum eksik")
-    place = classify_home(home,pos.latitude,pos.longitude)
-    if place not in ("Home","Away"):
-        return ParkPlan(None,None,"Ev konum siniri belirsiz")
-    if park.last_drive_id is None:
-        return ParkPlan(None,None,"Surus ID eksik")
-    return ParkPlan(f"teslamate-car-{car_id}-drive-{park.last_drive_id}",
-                    place, "Son tamamlanan surus dogrulandi; Fleet canli guvenligi ayri kontrol edilmeli")
 
 
 def _result(status: str, reason: str, *, plan: ParkPlan | None = None) -> dict:
