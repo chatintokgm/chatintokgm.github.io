@@ -30,10 +30,6 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from location import Home, distance_m, read_home
-from lpm_mqtt_wire import (
-    docker_mqtt_settings, mqtt_string, make_packet, read_packet, parse_publish,
-)
-from lpm_lock_transport import send_once_lock
 
 CAR_ID = 1
 HOME_START_MAX_M = 150
@@ -252,7 +248,7 @@ def check_departure(
     mode: str,
     now: datetime,
     proof_reader=read_proof,
-    command_sender=send_once_lock,
+    command_sender=None,
 ) -> dict[str, Any] | None:
     if distance_m(home.latitude, home.longitude, *location) < OUTSIDE_MIN_M:
         return None
@@ -282,6 +278,9 @@ def check_departure(
     # Separate permanent event claim for this drive. Transport atomically
     # claims before paid authorization/token request; no retry on ambiguity.
     event_id = f"teslamate-car-1-departure-drive-{proof.drive_id}"
+    if command_sender is None:
+        from lpm_lock_transport import send_once_lock
+        command_sender = send_once_lock
     status, reason = command_sender(event_id, "off", now)
     return result | {
         "durum": status,
@@ -291,6 +290,9 @@ def check_departure(
 
 
 def _listen(out: queue.Queue, stop: threading.Event) -> None:
+    from lpm_mqtt_wire import (
+        docker_mqtt_settings, mqtt_string, make_packet, read_packet, parse_publish,
+    )
     while not stop.is_set():
         sock: socket.socket | ssl.SSLSocket | None = None
         try:
