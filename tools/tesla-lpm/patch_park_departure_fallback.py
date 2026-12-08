@@ -46,7 +46,7 @@ def patch(source: str) -> str:
 
     functions = {node.name: node for node in tree.body
                  if isinstance(node, ast.FunctionDef)}
-    if not {"_listen", "evaluate_lock", "run"} <= functions:
+    if not {"_listen", "evaluate_lock", "run"} <= set(functions):
         raise PatchRejected("active park motor functions not found")
     code = functions["evaluate_lock"]
     if len(code.body) < 3:
