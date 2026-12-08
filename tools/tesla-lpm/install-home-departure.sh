@@ -70,7 +70,7 @@ PYTHONPATH="$STAGE:$DIR" "$PY" -B -m unittest discover \
 
 echo "=== ORACLE MODUL / EV NOKTASI KONTROLU ==="
 PYTHONPATH="$STAGE:$DIR" "$PY" -B -c \
-  'import lpm_departure as x; from location import read_home; assert x.MIN_BATTERY == 25; read_home()'
+  'import lpm_departure as x; from location import read_home; assert x.OUTSIDE_MIN_M == 250 and "battery_level" not in x.SQL; read_home()'
 
 echo "=== TESLAMATE DB SEMA / SALT OKUNUR KONTROL ==="
 PYTHONPATH="$STAGE:$DIR" "$PY" -B -c \
@@ -130,6 +130,6 @@ MUTATED=0
 
 echo "BASARILI: evden ayrilma izleyicisi KURU_TEST modunda calisiyor."
 echo "Araca komut: GONDERILMEZ. Fleet GET: YOK. Aktif park servisi: KORUNDU."
-echo "Gecis kosulu: Evden baslayan aktif surus + 250m disari + pil >=25."
+echo "Gecis kosulu: Evde baslayan surus + 250m disari (pil esigi YOK)."
 echo "Yedek dizini: $BACKUP"
 sudo journalctl -u "$SERVICE" -n 8 --no-pager -o cat
