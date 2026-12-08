@@ -109,7 +109,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=$BASE
+ReadWritePaths=$BASE $HOME/.config/tesla-lpm
 MemoryMax=160M
 Environment=PYTHONDONTWRITEBYTECODE=1
 
