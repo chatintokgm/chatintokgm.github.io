@@ -17,6 +17,7 @@ class LiveDecision:
 def evaluate_live(payload, home, *, now, db_online, no_active_drive,
                   trusted_place: str | None = None) -> LiveDecision:
     target = "on"
+    place = trusted_place
     vehicle = payload["vehicle_state"]
     def block(reason):
         return LiveDecision(None, reason)
