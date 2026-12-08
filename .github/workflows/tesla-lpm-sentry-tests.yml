@@ -30,5 +30,6 @@ jobs:
           bash -n tools/tesla-lpm/install-lock-battery-policy.sh
           bash -n tools/tesla-lpm/arm-home-departure.sh
           bash -n tools/tesla-lpm/disarm-home-departure.sh
+          bash -n tools/tesla-lpm/install-departure-park-fallback.sh
       - name: All offline safety tests (no Tesla or Docker connectivity)
         run: python -m unittest discover -s tools/tesla-lpm -p 'test_*.py' -v

@@ -230,6 +230,7 @@ def check_departure(
     now: datetime,
     proof_reader=read_proof,
     command_sender=None,
+    receipt_writer=None,
 ) -> dict[str, Any] | None:
     if distance_m(home.latitude, home.longitude, *location) < OUTSIDE_MIN_M:
         return None
@@ -261,8 +262,17 @@ def check_departure(
     event_id = f"teslamate-car-1-departure-drive-{proof.drive_id}"
     if command_sender is None:
         from lpm_lock_transport import send_once_lock
+        from lpm_departure_receipt import record_departure_ack
         command_sender = send_once_lock
+        if receipt_writer is None:
+            receipt_writer = record_departure_ack
     status, reason = command_sender(event_id, "off", now)
+    if status == "ACK_UNVERIFIED" and receipt_writer is not None:
+        try:
+            receipt_writer(proof.drive_id, now)
+        except (OSError, ValueError, TypeError):
+            # Missing receipt means park OFF remains the fallback; never retry.
+            pass
     return result | {
         "durum": status,
         "neden": reason,
