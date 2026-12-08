@@ -18,7 +18,8 @@ def payload():
 def evaluate(p,**kwargs):
     return evaluate_live(p,HOME,now=kwargs.pop("now",NOW),db_online=kwargs.pop("db_online",True),
                          no_active_drive=kwargs.pop("no_active_drive",True),
-                         trusted_place=kwargs.pop("trusted_place",None))
+                         trusted_place=kwargs.pop("trusted_place",None),
+                         allow_home_sentry=kwargs.pop("allow_home_sentry",False))
 class TestLiveGuard(unittest.TestCase):
     def test_home_on(self):self.assertEqual(evaluate(payload()).target,"on")
     def test_away_25_off(self):
