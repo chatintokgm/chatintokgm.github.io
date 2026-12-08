@@ -88,7 +88,7 @@ PY
 docker image inspect tesla/vehicle-command:latest >/dev/null
 
 echo "=== SERVISIN GERCEKTEN GOZLEM MODUNDA OLDUGUNU DOGRULA ==="
-sudo cp "$UNIT" "$WORK/original-unit"
+sudo cat "$UNIT" > "$WORK/original-unit"
 "$PY" -B - "$WORK/original-unit" "$WORK/actuate-unit" "$PY" "$HOME_BASE" <<'PY'
 from pathlib import Path
 import sys
