@@ -62,7 +62,8 @@ def _block_diagnostic(name: str, value: Any, now: datetime) -> str:
 
 def evaluate_live(payload: Any, home: Home, *, now: datetime,
                   db_online: bool, no_active_drive: bool,
-                  trusted_place: str | None = None) -> LiveDecision:
+                  trusted_place: str | None = None,
+                  allow_home_sentry: bool = False) -> LiveDecision:
     """Return desired state only if every mandatory online/park/safety fact is fresh."""
     def block(reason: str) -> LiveDecision:
         return LiveDecision(None, reason)
@@ -113,7 +114,13 @@ def evaluate_live(payload: Any, home: Home, *, now: datetime,
             return block("Kapi/bagaj acik veya veri eksik")
     target = "on" if place == "Home" or battery < 25 else "off"
     if target == "on":
-        if vehicle.get("sentry_mode") is not False:
+        # At verified Home only, a requested LPM ON may intentionally turn
+        # off Sentry. Unknown/missing Sentry remains an unconditional block.
+        sentry = vehicle.get("sentry_mode")
+        if sentry is not False and not (allow_home_sentry is True
+                                        and place == "Home"
+                                        and trusted_place == "Home"
+                                        and sentry is True):
             return block("Nobetci Modu acik veya bilinmiyor")
         if climate.get("is_climate_on") is not False:
             return block("Klima acik veya bilinmiyor")
