@@ -25,5 +25,6 @@ jobs:
         run: |
           bash -n tools/tesla-lpm/install-sentry-optimization.sh
           bash -n tools/tesla-lpm/install-sentry-optimization-v2.sh
+          bash -n tools/tesla-lpm/install-active-lock-sentry.sh
       - name: All offline safety tests (no Tesla or Docker connectivity)
         run: python -m unittest discover -s tools/tesla-lpm -p 'test_*.py' -v
