@@ -147,4 +147,42 @@ class TestLiveGuard(unittest.TestCase):
     def test_invalid_payload(self):
         self.assertIsNone(evaluate({}).target)
 
+    def test_home_sentry_on_requires_explicit_home_exception(self):
+        p=payload()
+        p["response"]["vehicle_state"]["sentry_mode"]=True
+        self.assertIsNone(evaluate(p, trusted_place="Home").target)
+        self.assertEqual(evaluate(p, trusted_place="Home",
+                                  allow_home_sentry=True).target, "on")
+
+    def test_home_sentry_unknown_never_bypasses(self):
+        p=payload()
+        p["response"]["vehicle_state"]["sentry_mode"]=None
+        self.assertIsNone(evaluate(p, trusted_place="Home",
+                                   allow_home_sentry=True).target)
+
+    def test_home_sentry_exception_cannot_bypass_other_safety(self):
+        p=payload()
+        p["response"]["vehicle_state"]["sentry_mode"]=True
+        p["response"]["vehicle_state"]["df"]=1
+        self.assertIsNone(evaluate(p, trusted_place="Home",
+                                   allow_home_sentry=True).target)
+        p=payload()
+        p["response"]["vehicle_state"]["sentry_mode"]=True
+        p["response"]["climate_state"]["is_climate_on"]=True
+        self.assertIsNone(evaluate(p, trusted_place="Home",
+                                   allow_home_sentry=True).target)
+
+    def test_home_sentry_exception_disallowed_outside_home(self):
+        p=payload()
+        p["response"]["drive_state"]["latitude"]=40.0
+        p["response"]["charge_state"]["battery_level"]=24
+        p["response"]["vehicle_state"]["sentry_mode"]=True
+        self.assertIsNone(evaluate(p, trusted_place="Away",
+                                   allow_home_sentry=True).target)
+
+    def test_home_sentry_exception_requires_trusted_home(self):
+        p=payload()
+        p["response"]["vehicle_state"]["sentry_mode"]=True
+        self.assertIsNone(evaluate(p, allow_home_sentry=True).target)
+
 if __name__=="__main__":unittest.main()
