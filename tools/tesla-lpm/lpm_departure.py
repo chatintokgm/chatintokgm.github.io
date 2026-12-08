@@ -4,7 +4,7 @@
 Separately subscribes to TeslaMate MQTT. Only a fresh driving transition and a
 fresh, non-retained location update can trigger ONE local TeslaMate SQL SELECT.
 The SQL independently proves same-car active drive, verified HOME start
-position, current AWAY position, and a recently sampled >=25% battery.
+position and current AWAY position, regardless of battery percentage.
 No Fleet GET, wake, periodic DB polling, or GPS/token/secret logging.
 
 Default = observe. An explicitly permitted --mode actuate uses the existing
@@ -37,8 +37,6 @@ OUTSIDE_MIN_M = 250
 MATCH_MQTT_DB_MAX_M = 500
 MAX_DRIVE_AGE_S = 900
 MAX_POSITION_AGE_S = 75
-MAX_BATTERY_AGE_S = 120
-MIN_BATTERY = 25
 RECHECK_THROTTLE_S = 20
 EVENT_WINDOW_S = 900
 TOPICS = ("state", "shift_state", "location")
@@ -51,24 +49,18 @@ SQL = """SELECT row_to_json(t) FROM (
         sp.longitude::float AS start_lon,
         pp.latitude::float AS current_lat,
         pp.longitude::float AS current_lon,
-        EXTRACT(EPOCH FROM (now() - pp.date))::float AS position_age_s,
-        bp.battery_level::int AS battery_level,
-        EXTRACT(EPOCH FROM (now() - bp.date))::float AS battery_age_s
+        EXTRACT(EPOCH FROM (now() - pp.date))::float AS position_age_s
  FROM drives d
- JOIN positions sp ON sp.id = d.start_position_id AND sp.car_id = 1
  JOIN LATERAL (
    SELECT latitude, longitude, date FROM positions
    WHERE car_id = 1 AND drive_id = d.id
-     AND ideal_battery_range_km IS NOT NULL
+   ORDER BY date ASC LIMIT 1
+ ) sp ON true
+ JOIN LATERAL (
+   SELECT latitude, longitude, date FROM positions
+   WHERE car_id = 1 AND drive_id = d.id
    ORDER BY date DESC LIMIT 1
  ) pp ON true
- JOIN LATERAL (
-   SELECT battery_level, date FROM positions
-   WHERE car_id = 1 AND drive_id = d.id
-     AND ideal_battery_range_km IS NOT NULL
-     AND battery_level IS NOT NULL
-   ORDER BY date DESC LIMIT 1
- ) bp ON true
  WHERE d.car_id = 1 AND d.end_date IS NULL
  ORDER BY d.start_date DESC LIMIT 1
 ) t;"""
@@ -83,8 +75,6 @@ class DepartureProof:
     current_lat: float
     current_lon: float
     position_age_s: float
-    battery_level: int
-    battery_age_s: float
 
 
 def _number(obj: dict[str, Any], key: str) -> float:
@@ -102,11 +92,8 @@ def parse_proof(raw: str) -> DepartureProof | None:
     if not isinstance(obj, dict):
         raise ValueError("Invalid TeslaMate departure row")
     drive_id = obj.get("drive_id")
-    battery = obj.get("battery_level")
     if type(drive_id) is not int or not (0 < drive_id < 2**31):
         raise ValueError("Invalid drive id")
-    if type(battery) is not int or not (0 <= battery <= 100):
-        raise ValueError("Invalid battery percent")
     return DepartureProof(
         drive_id,
         _number(obj, "drive_age_s"),
@@ -115,8 +102,6 @@ def parse_proof(raw: str) -> DepartureProof | None:
         _number(obj, "current_lat"),
         _number(obj, "current_lon"),
         _number(obj, "position_age_s"),
-        battery,
-        _number(obj, "battery_age_s"),
     )
 
 
@@ -159,10 +144,6 @@ def qualified_departure(
     if not (0 <= proof.drive_age_s <= MAX_DRIVE_AGE_S):
         return False
     if not (0 <= proof.position_age_s <= MAX_POSITION_AGE_S):
-        return False
-    if not (0 <= proof.battery_age_s <= MAX_BATTERY_AGE_S):
-        return False
-    if proof.battery_level < MIN_BATTERY:
         return False
     coords = (
         (proof.start_lat, proof.start_lon),
@@ -271,7 +252,7 @@ def check_departure(
     if mode == "observe":
         return result | {
             "durum": "KURU_TEST",
-            "neden": "Evden cikis / surus / GPS / pil >=25 yerel dogrulandi",
+            "neden": "Evden cikis / surus / GPS yerel dogrulandi; pil esigi yok",
         }
     if mode != "actuate":
         raise ValueError("Unknown departure mode")
