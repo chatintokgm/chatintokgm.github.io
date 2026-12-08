@@ -1,0 +1,27 @@
+name: Tesla LPM Sentry offline tests
+
+on:
+  pull_request:
+    paths:
+      - 'tools/tesla-lpm/**'
+      - '.github/workflows/tesla-lpm-sentry-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-safety-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile all Tesla LPM modules
+        run: python -m compileall -q tools/tesla-lpm
+      - name: Compile installer shell
+        run: bash -n tools/tesla-lpm/install-sentry-optimization.sh
+      - name: All offline safety tests (no Tesla or Docker connectivity)
+        run: python -m unittest discover -s tools/tesla-lpm -p 'test_*.py' -v
