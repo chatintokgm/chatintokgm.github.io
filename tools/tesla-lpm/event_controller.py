@@ -14,7 +14,7 @@ import sys
 from api_budget import Budget
 from command_transport import GATE, gate_enabled, send_once
 from hybrid_safety import read_evidence
-from live_guard import evaluate_live
+from live_guard import LiveDecision, evaluate_live
 from location import read_home
 from park_event import query
 from park_plan import ParkPlan, plan_park
@@ -29,6 +29,31 @@ def _result(status: str, reason: str, *, plan: ParkPlan | None = None) -> dict:
         "konum":plan.place if plan and plan.place else "belirsiz",
         "lpm_komutu_gonderildi":False,
     }
+
+
+def sentry_proves_lpm_off(*, place: str | None, decision: LiveDecision,
+                          payload: dict, now: datetime) -> bool:
+    """One-way proof from the ALREADY-BUDGETED Fleet safety response.
+
+    Sentry ON and LPM ON cannot coexist. This saves a redundant OFF command,
+    not the safety vehicle_data GET; no extra Fleet read is introduced.
+    A stale/unknown Sentry field is never used to skip a command.
+    """
+    if place != "Away" or decision.target != "off" or now.tzinfo is None:
+        return False
+    if not isinstance(payload, dict):
+        return False
+    response = payload.get("response")
+    if not isinstance(response, dict):
+        return False
+    vehicle = response.get("vehicle_state")
+    if not isinstance(vehicle, dict) or vehicle.get("sentry_mode") is not True:
+        return False
+    stamp = vehicle.get("timestamp")
+    if type(stamp) not in (int, float):
+        return False
+    age = now.timestamp() - float(stamp) / 1000
+    return 0 <= age <= 60
 
 
 def execute_once(*, now: datetime, car_id: int, request_execution: bool) -> dict:
@@ -65,7 +90,8 @@ def execute_once(*, now: datetime, car_id: int, request_execution: bool) -> dict
         checked_at=datetime.now(timezone.utc)
         live=evaluate_live(payload,home,now=checked_at,
                            db_online=True,no_active_drive=True,
-                           trusted_place=plan.place)
+                           trusted_place=plan.place,
+                           allow_home_sentry=plan.place == "Home")
         if live.target is None:
             return _result("ENGEL",live.reason,plan=plan)
         # Fail closed on any drive/position change during the paid API call.
@@ -75,6 +101,19 @@ def execute_once(*, now: datetime, car_id: int, request_execution: bool) -> dict
                           now=datetime.now(timezone.utc),car_id=car_id)
         if recheck.event_id != plan.event_id or recheck.place != plan.place:
             return _result("ENGEL","Park olayi veya konum canli sorgu sirasinda degisti",plan=plan)
+        # Only after independent local recheck: Sentry ON in the existing
+        # vehicle_data response proves LPM OFF. No command, retry or budget
+        # reservation for a vehicle command is needed in that case.
+        if sentry_proves_lpm_off(place=plan.place, decision=live,
+                                 payload=payload, now=checked_at):
+            return {
+                "durum":"ATLANDI_SENTR",
+                "neden":"Canli Nobetci Modu acik; gereksiz LPM OFF komutu atlandi",
+                "konum":plan.place,
+                "hedef":"off",
+                "lpm_komutu_gonderildi":False,
+                "komut_sonucu_fiziksel_dogrulandi":False,
+            }
         outcome=send_once(decision=live,expected_target=live.target,
                           event_id=plan.event_id, now=checked_at,budget=budget)
         return {
