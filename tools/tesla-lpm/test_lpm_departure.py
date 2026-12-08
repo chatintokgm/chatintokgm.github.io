@@ -7,7 +7,7 @@ import unittest
 
 from location import Home
 from lpm_departure import (
-    DepartureProof, DepartureTracker, TOPICS, SQL, MIN_BATTERY,
+    DepartureProof, DepartureTracker, TOPICS, SQL,
     parse_proof, read_proof, parse_mqtt_location, qualified_departure,
     check_departure,
 )
@@ -21,7 +21,7 @@ def proof(**kw):
     value = dict(
         drive_id=800, drive_age_s=100, start_lat=39.00001,
         start_lon=33.00001, current_lat=39.004, current_lon=33.001,
-        position_age_s=12, battery_level=25, battery_age_s=15,
+        position_age_s=12,
     )
     value.update(kw)
     return DepartureProof(**value)
@@ -30,12 +30,12 @@ def proof(**kw):
 class DepartureProofTests(unittest.TestCase):
     def test_sql_proves_current_drive_without_paid_fleet(self):
         self.assertIn("d.end_date IS NULL", SQL)
-        self.assertIn("d.start_position_id", SQL)
-        self.assertIn("ideal_battery_range_km IS NOT NULL", SQL)
-        self.assertIn("bp.battery_level", SQL)
+        self.assertIn("ORDER BY date ASC LIMIT 1", SQL)
+        self.assertIn("ORDER BY date DESC LIMIT 1", SQL)
+        self.assertIn("drive_id = d.id", SQL)
+        self.assertNotIn("battery_level", SQL)
         self.assertNotIn("vehicle_data", SQL)
         self.assertEqual(TOPICS, ("state", "shift_state", "location"))
-        self.assertEqual(MIN_BATTERY, 25)
 
     def test_valid_json(self):
         p = proof()
@@ -44,12 +44,11 @@ class DepartureProofTests(unittest.TestCase):
         self.assertIsNone(parse_proof("null"))
         self.assertIsNone(parse_proof(""))
 
-    def test_bad_battery_type_fails_closed(self):
-        for value in (None, "26", 25.0, True, -1, 101):
-            with self.subTest(value=value):
-                data = dict(proof().__dict__, battery_level=value)
-                with self.assertRaises(ValueError):
-                    parse_proof(json.dumps(data))
+    def test_battery_is_not_required(self):
+        data = dict(proof().__dict__)
+        data["battery_level"] = None
+        data["battery_age_s"] = None
+        self.assertEqual(parse_proof(json.dumps(data)), proof())
 
     def test_missing_fields_or_bad_types_fail_closed(self):
         for patch_data in (
@@ -75,9 +74,16 @@ class DepartureProofTests(unittest.TestCase):
     def test_fresh_home_start_and_away_transition(self):
         self.assertTrue(qualified_departure(proof(), HOME, PLACE, NOW))
 
-    def test_low_battery_fails(self):
-        self.assertFalse(qualified_departure(proof(battery_level=24), HOME, PLACE, NOW))
-        self.assertTrue(qualified_departure(proof(battery_level=25), HOME, PLACE, NOW))
+    def test_low_battery_does_not_prevent_departure_off(self):
+        # Departures are all OFF independent of the battery, unlike parking.
+        sender = Mock(return_value=("ACK_UNVERIFIED", "ack"))
+        t = DepartureTracker()
+        self.assertTrue(qualified_departure(proof(), HOME, PLACE, NOW))
+        result = check_departure(
+            t, HOME, PLACE, mode="actuate", now=NOW,
+            proof_reader=lambda:proof(), command_sender=sender)
+        self.assertEqual(result["hedef"], "off")
+        sender.assert_called_once()
 
     def test_no_home_start_fails(self):
         self.assertFalse(qualified_departure(
@@ -92,7 +98,6 @@ class DepartureProofTests(unittest.TestCase):
     def test_stale_or_future_sample_fails(self):
         for modifications in (
             {"position_age_s":76}, {"position_age_s":-1},
-            {"battery_age_s":121}, {"battery_age_s":-1},
             {"drive_age_s":901}, {"drive_age_s":-1},
         ):
             with self.subTest(modifications=modifications):
@@ -181,7 +186,6 @@ class DepartureTrackerTests(unittest.TestCase):
         sender=Mock()
         t=DepartureTracker()
         for invalid in (
-            proof(battery_level=24),
             proof(start_lat=39.008),
             proof(position_age_s=100),
             None,
